@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Meely — AI Workforce
 
-## Getting Started
+Application Next.js pour une équipe d'agents IA d'entreprise. Le dépôt contient aujourd'hui l'authentification, l'onboarding, les conversations d'agents, le Boardroom et les missions. Les traitements sont encore exécutés dans l'application web ; Inngest, le stockage S3 et l'indexation documentaire ne sont pas branchés.
 
-First, run the development server:
+## Prérequis
+
+- Node.js 20 ou plus récent
+- pnpm 10
+- PostgreSQL avec l'extension `vector` (PostgreSQL local ou Neon)
+
+## Démarrage local
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Renseigne `DATABASE_URL` et `BETTER_AUTH_SECRET` dans `.env.local`. Pour créer un secret local :
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+openssl rand -base64 32
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`pnpm db:up` démarre le service Homebrew `postgresql@18` s'il est installé. Sinon, démarre PostgreSQL avec ton installation ou Docker. Crée ensuite le rôle et la base de données référencés par `DATABASE_URL` (l'exemple utilise `meely:meely` sur `localhost:5432/meely`).
 
-## Learn More
+Applique le schéma, charge le catalogue des agents puis lance l'application :
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+pnpm db:migrate
+pnpm db:seed
+pnpm dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Ouvre [http://localhost:3000](http://localhost:3000). Groq est facultatif pour démarrer l'interface ; sans `GROQ_API_KEY`, les fonctions IA qui en dépendent affichent leur état non configuré ou utilisent leur repli déterministe. Avec une clé, l'application et les données restent locales, mais les demandes de génération sont envoyées à l'API Groq via Internet.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Commandes
 
-## Deploy on Vercel
+| Commande | Rôle |
+|---|---|
+| `pnpm dev` | Serveur de développement |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Tests Vitest |
+| `pnpm build` | Build de production Next.js |
+| `pnpm db:up` / `pnpm db:down` | Démarrer / arrêter PostgreSQL Homebrew 18 |
+| `pnpm db:generate` | Générer une migration Drizzle |
+| `pnpm db:migrate` | Appliquer les migrations |
+| `pnpm db:seed` | Charger les définitions et compétences des agents (idempotent) |
+| `pnpm db:studio` | Ouvrir Drizzle Studio |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Configuration
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `NEXT_PUBLIC_SITE_URL` : origine publique du site, utilisée pour les URLs canoniques, Open Graph et le sitemap. En production, remplace `http://localhost:3000` par le domaine HTTPS réel.
+- `DATABASE_URL` : connexion PostgreSQL. Pour Neon, utilise une URL avec pooler pour l'application ; les migrations doivent utiliser l'URL directe.
+- `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` : session et URL d'authentification.
+- `GROQ_API_KEY`, `GROQ_MODEL` : fournisseur IA et modèle optionnel.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` : OAuth Google pour Gmail. Déclare le callback `http://localhost:3000/api/integrations/gmail/callback` dans le client OAuth local.
+- `INTEGRATION_TOKEN_ENCRYPTION_KEY` : clé base64 de 32 octets pour chiffrer les jetons Gmail (`openssl rand -base64 32`).
+- Les polices utilisent les familles système ; le démarrage et le build local ne téléchargent pas de police Google.
+- Inngest et S3 sont des composants prévus, mais non configurés dans la version actuelle.
+
+### Connecteur Gmail
+
+Depuis **Intégrations**, le CEO peut connecter Gmail, accorder la lecture aux agents choisis et ajouter séparément le droit de créer des brouillons. Les conversations explicites sur Gmail recherchent les messages récents (30 jours, cinq résultats maximum) ; un brouillon est créé seulement si la demande cible un seul résultat. Meely ne dispose d'aucune fonction d'envoi ni de suppression. Configure un client OAuth Google de type application Web et autorise le callback indiqué dans `.env.example`. Google peut demander une validation OAuth et des contrôles supplémentaires avant d'autoriser les utilisateurs hors de la liste de test.
+
+Ne committe jamais `.env.local` ni de secrets.
+
+## Architecture du code
+
+- `src/app` : pages Next.js et Server Actions
+- `src/lib` : accès aux données, authentification, permissions et services applicatifs
+- `src/modules` : logique métier des agents, de l'orchestrateur, du Boardroom et des missions
+- `src/lib/database/schema` : schéma Drizzle
+- `drizzle` : migrations SQL
+
+Les règles produit et les exigences d'architecture sont décrites dans [`AGENTS.md`](./AGENTS.md).
+# meely_ai

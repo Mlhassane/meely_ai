@@ -1,0 +1,13 @@
+{
+  "name": "Meely — Votre équipe IA",
+  "short_name": "Meely",
+  "description": "Votre équipe d’agents IA spécialisés, réunie dans un espace de travail.",
+  "lang": "fr-FR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090f",
+  "theme_color": "#09090f",
+  "icons": [
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
